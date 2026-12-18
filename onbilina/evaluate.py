@@ -18,10 +18,10 @@ DELTA = json.loads((ROOT / "results" / "tuned_delta_scale0.8.json").read_text())
 
 ON = {"ON-BI-L-INA": {}, "ON-weights": dict(clonal=False), "ON-clonal": dict(learn_weights=False),
       "ON-random": dict(start="random"), "ON-lam1": dict(lam=1.0), "ON-noprotect": dict(protect_memory=False),
-      "ON-unsafe": dict(safe=False), "INA-online": dict(start="full", clonal=False),
+      "ON-unsafe": dict(safe=False), "ON-nodanger": dict(sensor_danger=False, danger=False), "INA-online": dict(start="full", clonal=False),
       "BI-L-INA": dict(learn_weights=False, clonal=False)}
 CONTROLLERS = ["FX(240)", "MaxPressure", "ACT90", "BI-L-INA", "GP", "DQN", "DQN-online", "FRAP-online", "Meta-FRAP",
-               "INA-online", "ON-BI-L-INA", "ON-weights", "ON-clonal", "ON-random", "ON-lam1", "ON-noprotect", "ON-unsafe"]
+               "INA-online", "ON-BI-L-INA", "ON-weights", "ON-clonal", "ON-random", "ON-lam1", "ON-noprotect", "ON-unsafe", "ON-nodanger"]
 
 
 def make(name, sc, seed):
@@ -78,7 +78,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--procs", type=int, default=4); ap.add_argument("--seeds", type=int, default=30)
     ap.add_argument("--only", default=""); ap.add_argument("--scen", default="")
+    ap.add_argument("--csv", default="")
     a = ap.parse_args()
+    global CSV
+    if a.csv: CSV = OUT / a.csv
     OUT.mkdir(parents=True, exist_ok=True)
     done = set()
     if CSV.exists():
@@ -89,7 +92,7 @@ def main():
     jobs = [(c, s, 100 + k) for k in range(a.seeds) for s in scen for c in ctrls if (c, s, 100 + k) not in done]
     # long runs first for better load balance
     dur = {k: v.duration for k, v in all_scenarios().items()}
-    jobs.sort(key=lambda j: -dur[j[1]])
+    jobs.sort(key=lambda j: (j[2], -dur[j[1]]))      # seed blocks first: every scenario gets seeds early
     print(len(jobs), "runs to do", flush=True)
     t0 = time.time(); n = 0
     with Pool(a.procs) as P:

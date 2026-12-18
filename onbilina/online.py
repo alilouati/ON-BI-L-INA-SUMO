@@ -90,8 +90,12 @@ class OnlineParams:
     gate_theta1: bool = False    # consult the network only when a queue >= theta1 (as in BI-L-INA)
     danger: bool = True          # danger signal (sustained throughput drop) re-opens exploration under congestion
     delta_d: float = 0.15        # danger threshold on the throughput drop
+    sensor_danger: bool = True   # damage signal: a lane detector silent for t_silent s while the junction serves traffic
+    t_silent: float = 600.0
+    w_thru_danger: float = 1.0   # under a damage signal the halting counts are unreliable: reward = throughput advantage
     safe: bool = True            # generate and try clones only in light traffic (no queue >= theta1)
     theta_c: float = 0.3         # activation radius of online clones, as a fraction of theta2
+    theta_c_danger: float = 0.8  # wider radius while a danger signal is on (inflammation widens recruitment)
     cooldown: int = 30           # epochs before a parent whose clones all failed is cloned again
     concurrent: bool = False     # allow several clone families on trial at once (one per antigen region)
     margin: float = 0.10         # a clone must beat its parent by this mean reward
@@ -168,6 +172,7 @@ class OnlineINA:
         self.def_S, self.def_C = 0.0, 0.0                 # decayed reward of the default response
         self.lock_uid, self.lock_left = -1, 0
         self.sslow, self.dcount, self.danger_on, self.halt_now = None, 0, False, 0.0
+        self.last_seen, self.damage, self.lanes = {}, False, None
         self.def_next_gen = 0
         self.cur, self.until, self.prev = None, -1, None   # prev = (slot or -1, uid, E_t, r_prev)
         self.log, self.events = [], []
@@ -185,7 +190,7 @@ class OnlineINA:
         return W_QL * np.abs(Q - QL).sum(1) + W_QD * np.abs(D - QD).sum(1) + W_P * np.abs(P - self.P)
 
     def _sim(self, d):
-        th = np.array([self.theta2 if a.kind == "memory" else self.theta2 * self.p.theta_c for a in self.abs])
+        th = np.array([self.theta2 if a.kind == "memory" else self.theta2 * (self.p.theta_c_danger if self.danger_on else self.p.theta_c) for a in self.abs])
         return np.where(d <= th, 1.0 - d / th, 0.0)
 
     def _weights(self):
@@ -233,7 +238,7 @@ class OnlineINA:
             self.dcount += 1
         else:
             self.dcount = 0
-        self.danger_on = self.dcount >= 2 or (self.danger_on and self.dcount >= 1)
+        self.danger_on = self.dcount >= 2 or (self.danger_on and self.dcount >= 1) or self.damage
         self.sslow = served if self.sslow is None else 0.98 * self.sslow + 0.02 * served
         self.sbar = served if self.sbar is None else (1 - p.beta) * self.sbar + p.beta * served
         h = (self.h_int - self.h_int_prev) / max(self.t - self.t_prev, 1)   # mean halting vehicles (delay rate)
@@ -251,8 +256,9 @@ class OnlineINA:
             Px = self.bP @ x; k = Px / (p.lam_b + x @ Px)
             self.bw = self.bw + k * (h - x @ self.bw); self.sw = self.sw + k * (served - x @ self.sw)
             self.bP = (self.bP - np.outer(k, Px)) / p.lam_b; self.bn += 1
+        wt = p.w_thru_danger if self.damage else p.w_thru
         delta = {"fluidity": dq, "throughput": ds, "delay": dh, "mix": 0.5 * (dh + ds), "adv": da,
-                 "mixadv": (1 - p.w_thru) * da + p.w_thru * dsa}[p.reward]
+                 "mixadv": (1 - wt) * da + wt * dsa}[p.reward]
         if p.reward in ("throughput", "delay", "mix", "adv", "mixadv"):
             self.rbar = 0.0                                          # already measured against their trends
         r = delta - self.rbar
@@ -319,10 +325,12 @@ class OnlineINA:
             par_spec, par_uid, rho = self.default_spec, -1, 0.0
         self.family += 1
         made = []
+        others = sorted({sp["f"] for sp in self.lib_specs if sp["f"] != par_spec["f"]})
+        order = [others[j] for j in self.rng.permutation(len(others))]
         for c in range(p.n_c):
             if not self.free: break
-            if c < p.n_edit:      # receptor editing: a response of another family, then hypermutated
-                fams = [sp for sp in self.lib_specs if sp["f"] != par_spec["f"]]
+            if c < p.n_edit:      # receptor editing: a response of another family (one per family), hypermutated
+                fams = [sp for sp in self.lib_specs if sp["f"] == order[c % len(order)]]
                 spec = self._mutate(fams[int(self.rng.integers(len(fams)))], 0.5, QL)
             else:
                 spec = self._mutate(par_spec, rho, QL)
@@ -444,8 +452,22 @@ class OnlineINA:
         A = np.where(act, self._concentration(sim), -np.inf)
         return int(np.argmax(A))
 
+    def _watch_sensors(self, env):
+        """Damage signal (danger theory): a lane detector that reports no vehicle for t_silent seconds while
+        the junction keeps serving traffic is treated as damaged tissue."""
+        if self.lanes is None:
+            self.lanes = list(getattr(env, "in_lanes", [f"{a}_in_{l}" for a in APPROACHES for l in (0, 1)]))
+        for ln in self.lanes:
+            if ln not in self.last_seen or env.lane_count(ln) > 0:
+                self.last_seen[ln] = env.t
+
     def decide(self, env):
+        if self.p.sensor_danger and self.p.clonal:
+            self._watch_sensors(env)
         if self.cur is None or env.t >= self.until:
+            if self.p.sensor_danger and self.p.clonal:
+                busy = self.sbar is not None and self.sbar >= 10
+                self.damage = busy and any(env.t - t0 >= self.p.t_silent for t0 in self.last_seen.values())
             self.t = env.t
             self.P = getattr(env, "period", self.P)
             E_now = float(traffic_status(env).sum()); self.halt_now = E_now
