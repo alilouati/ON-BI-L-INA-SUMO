@@ -1,0 +1,18 @@
+<connections>
+  <connection from="A1_in" to="A4_out" fromLane="0" toLane="0"/>
+  <connection from="A1_in" to="A3_out" fromLane="1" toLane="1"/>
+  <connection from="A1_in" to="A3_out" fromLane="1" toLane="0"/>
+  <connection from="A1_in" to="A2_out" fromLane="1" toLane="1"/>
+  <connection from="A2_in" to="A1_out" fromLane="0" toLane="0"/>
+  <connection from="A2_in" to="A4_out" fromLane="1" toLane="1"/>
+  <connection from="A2_in" to="A4_out" fromLane="1" toLane="0"/>
+  <connection from="A2_in" to="A3_out" fromLane="1" toLane="1"/>
+  <connection from="A3_in" to="A2_out" fromLane="0" toLane="0"/>
+  <connection from="A3_in" to="A1_out" fromLane="1" toLane="1"/>
+  <connection from="A3_in" to="A1_out" fromLane="1" toLane="0"/>
+  <connection from="A3_in" to="A4_out" fromLane="1" toLane="1"/>
+  <connection from="A4_in" to="A3_out" fromLane="0" toLane="0"/>
+  <connection from="A4_in" to="A2_out" fromLane="1" toLane="1"/>
+  <connection from="A4_in" to="A2_out" fromLane="1" toLane="0"/>
+  <connection from="A4_in" to="A1_out" fromLane="1" toLane="1"/>
+</connections>

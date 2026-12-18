@@ -1,0 +1,10 @@
+eclipse-sumo>=1.29
+libsumo>=1.29
+traci>=1.29
+sumolib>=1.29
+numpy
+pandas
+torch
+tabulate
+scipy
+matplotlib

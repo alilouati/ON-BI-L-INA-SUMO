@@ -1,0 +1,17 @@
+D_FT = 601.2
+gen 1: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=7408 F2 sims=582 unique u=33 t=226s
+gen 2: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=8692 F2 sims=684 unique u=39 t=264s
+gen 3: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=10216 F2 sims=864 unique u=50 t=329s
+gen 4: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=10752 F2 sims=912 unique u=53 t=347s
+gen 5: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=11248 F2 sims=984 unique u=57 t=376s
+gen 6: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=11760 F2 sims=1008 unique u=59 t=385s
+gen 7: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=11884 F2 sims=1026 unique u=60 t=392s
+gen 8: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=12132 F2 sims=1062 unique u=62 t=405s
+gen 9: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=12132 F2 sims=1062 unique u=62 t=405s
+gen 10: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=12380 F2 sims=1074 unique u=64 t=409s
+gen 11: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=12380 F2 sims=1074 unique u=64 t=409s
+gen 12: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=12648 F2 sims=1110 unique u=66 t=424s
+gen 13: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=12876 F2 sims=1128 unique u=67 t=430s
+gen 14: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=12876 F2 sims=1128 unique u=67 t=430s
+gen 15: best F=0.3503 K=2 cbar=1.00 Q=0.5471 | F1 evals=13412 F2 sims=1164 unique u=69 t=444s
+done: u=[2, 1, 1] F2=0.5471 D=497.8 (FT 601.2)

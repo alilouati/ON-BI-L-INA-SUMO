@@ -1,0 +1,28 @@
+{
+ "F bilina vs bif1": {
+  "mannwhitney_p": 0.03139516531319054,
+  "A12": 1.0
+ },
+ "F bilina vs bilina-nows": {
+  "mannwhitney_p": 0.150100140116597,
+  "A12": 0.8333333333333334
+ },
+ "F bilina vs birand": {
+  "mannwhitney_p": 1.0,
+  "A12": 0.5
+ },
+ "F bilina vs slea": {
+  "mannwhitney_p": 0.03247332032606962,
+  "A12": 1.0
+ },
+ "friedman": {
+  "chi2": 2386.7652181307944,
+  "p": 0.0,
+  "blocks": 210
+ },
+ "F1_F2_spearman": {
+  "rho": -0.2661884841692725,
+  "p": 5.1359365710430935e-09,
+  "n": 467
+ }
+}

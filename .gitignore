@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 /tmp/
 results/**/states/
+results/paperC/logs/
