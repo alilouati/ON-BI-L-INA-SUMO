@@ -220,8 +220,31 @@ FORGET = {
                               _blk(2 * H, [1600, 800, 1600, 800], 1, tag="A2")]),
 }
 
+# Light-demand test set (defined 18 Dec 2026 after the saturated test set showed no headroom for online learning,
+# and committed before any run on it). Off-peak demand and detector faults at light/moderate demand: the regimes
+# where the strategy library has headroom over the designed network. Different from the tuning streams
+# (tuning_day, tuning_fault at 700 veh/h on A4).
+LIGHT = {
+    # L1 long off-peak, uniform demand
+    "L1": LongScenario("L1", [_blk(6 * H, [500] * 4, 0, tag="offpeak")]),
+    # L2 off-peak, N-S heavier with more left turns
+    "L2": LongScenario("L2", [_blk(6 * H, [550, 350, 550, 350], 0, LEFT2, tag="offpeak-ns")]),
+    # L3 both detectors of A3 fail after 1 h, 500 veh/h
+    "L3": LongScenario("L3", [_blk(H, [500] * 4, 0, tag="ok"), _blk(4 * H, [500] * 4, 0, tag="failed")],
+                       failures=[(H, 5 * H, "A3_in_0"), (H, 5 * H, "A3_in_1")]),
+    # L4 both detectors of A1 fail after 1 h, 750 veh/h
+    "L4": LongScenario("L4", [_blk(H, [750] * 4, 0, tag="ok"), _blk(4 * H, [750] * 4, 0, tag="failed")],
+                       failures=[(H, 5 * H, "A1_in_0"), (H, 5 * H, "A1_in_1")]),
+    # L5 one detector (shared lane of A2) fails after 1 h, 600 veh/h
+    "L5": LongScenario("L5", [_blk(H, [600] * 4, 0, tag="ok"), _blk(4 * H, [600] * 4, 0, tag="failed")],
+                       failures=[(H, 5 * H, "A2_in_1")]),
+    # L6 evening into night: 600 -> 400 -> 250 -> 400 veh/h, 2 h each
+    "L6": LongScenario("L6", [_blk(2 * H, [600] * 4, 0, tag="evening"), _blk(2 * H, [400] * 4, 0, tag="late"),
+                              _blk(2 * H, [250] * 4, 0, tag="night"), _blk(2 * H, [400] * 4, 0, tag="early")]),
+}
+
 
 def all_scenarios(R=6):
     d = {f"R-{s}": repeated(s, R) for s in ("S1", "S2", "S3", "S4", "S5", "S6", "S7")}
-    d.update(UNSEEN_LONG); d.update(DAYS); d.update(FORGET)
+    d.update(UNSEEN_LONG); d.update(DAYS); d.update(FORGET); d.update(LIGHT)
     return d
