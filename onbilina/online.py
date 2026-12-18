@@ -77,7 +77,7 @@ class OnlineParams:
     p_f: float = 0.0             # family switch inside hypermutation
     n_edit: int = 2              # receptor editing: clones that receive a strategy of another family
     eps_trial: float = 0.5       # trial probability of an activated naive clone
-    n: int = 3                   # trials before maturation
+    n: int = 4                   # trials before maturation
     t_age: int = 120             # max age of a naive clone (epochs)
     n_max: int = 16              # repertoire cap (memory + mature)
     learn_weights: bool = True   # fast loop on/off
@@ -94,7 +94,7 @@ class OnlineParams:
     theta_c: float = 0.3         # activation radius of online clones, as a fraction of theta2
     cooldown: int = 30           # epochs before a parent whose clones all failed is cloned again
     concurrent: bool = False     # allow several clone families on trial at once (one per antigen region)
-    margin: float = 0.05         # a clone must beat its parent by this mean reward
+    margin: float = 0.10         # a clone must beat its parent by this mean reward
     trial_window: int = 3         # a naive clone, once fired, runs for this many consecutive epochs
     parent: str = "default"      # unmatched antigen: clone the default response | the nearest antibody
 
@@ -129,8 +129,11 @@ class OnlineINA:
     def reset(self, env):
         p = self.p
         self.rng = np.random.default_rng(self.seed)
-        pool = load_pool2(self.pool_path)
-        dsg = json.loads(Path(self.design_path).read_text())
+        if getattr(self, "pool_override", None) is not None:       # corridor agent (MA-BI-L-INA design)
+            pool, dsg = self.pool_override, self.design_override
+        else:
+            pool = load_pool2(self.pool_path)
+            dsg = json.loads(Path(self.design_path).read_text())
         self.theta2 = float(pool["theta2"])
         specs = lib_specs()
         self.default_spec = specs[int(dsg.get("default", pool["default"]))]
@@ -226,7 +229,7 @@ class OnlineINA:
         served = self.n_out - self.n_out_prev                       # vehicles discharged in the epoch
         ds = 0.0 if self.sbar is None else (served - self.sbar) / max(self.sbar, 1.0)
         # danger signal: throughput well below its slow trend for two epochs in a row
-        if self.sslow is not None and served < (1 - p.delta_d) * self.sslow and self.halt_now > 0:
+        if self.sslow is not None and served < (1 - p.delta_d) * self.sslow and E_now >= max(E_prev, 1.0):
             self.dcount += 1
         else:
             self.dcount = 0
@@ -234,6 +237,7 @@ class OnlineINA:
         self.sslow = served if self.sslow is None else 0.98 * self.sslow + 0.02 * served
         self.sbar = served if self.sbar is None else (1 - p.beta) * self.sbar + p.beta * served
         h = (self.h_int - self.h_int_prev) / max(self.t - self.t_prev, 1)   # mean halting vehicles (delay rate)
+        h = 0.5 * h + 0.5 * E_now                  # plus the queue left at the end of the epoch
         dh = 0.0 if self.hbar is None else (self.hbar - h) / max(self.hbar, 1.0)
         self.hbar = h if self.hbar is None else (1 - p.beta) * self.hbar + p.beta * h
         # state-conditioned advantage: outcome of the epoch against the outcome the default response is
@@ -266,7 +270,7 @@ class OnlineINA:
             ab.S += r; ab.C += 1
             if ab.kind == "naive":
                 ab.wsum = getattr(ab, "wsum", 0.0) + r; ab.wn = getattr(ab, "wn", 0) + 1
-                if ab.wn >= p.trial_window or self.lock_left == 0:
+                if ab.wn >= p.trial_window or self.lock_left == 0 or self.lock_uid != ab.uid:
                     ab.trials += 1; ab.rsum += ab.wsum / ab.wn; ab.wsum, ab.wn = 0.0, 0
             if p.learn_weights:
                 if r > 0: self.R[sl] += 1
@@ -382,10 +386,13 @@ class OnlineINA:
         p = self.p
         if self.lock_left > 0:
             i = self._idx(self.lock_uid)
-            if i >= 0 and self.abs[i].kind == "naive":
+            light_now = not (traffic_status(env) >= THETA1).any() or (p.danger and self.danger_on)
+            if i >= 0 and self.abs[i].kind == "naive" and (light_now or not p.safe):
                 self.lock_left -= 1
                 return i
             self.lock_left = 0
+            if i >= 0 and getattr(self.abs[i], "wn", 0) > 0:       # close the interrupted window
+                a = self.abs[i]; a.trials += 1; a.rsum += a.wsum / a.wn; a.wsum, a.wn = 0.0, 0
         ts = traffic_status(env)
         QL, QD = env.approach_pathogen()
         QL, QD = np.asarray(QL, float), np.asarray(QD, float)
