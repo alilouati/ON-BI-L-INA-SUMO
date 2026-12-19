@@ -1,0 +1,9 @@
+ACT90 & 2.34
+ON & 2.40
+Frozen & 2.56
+INA-on & 3.76
+FX & 5.03
+MP & 5.84
+GP & 6.50
+DQN-on & 7.84
+M-FRAP & 8.72
