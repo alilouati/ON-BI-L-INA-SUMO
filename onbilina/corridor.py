@@ -24,7 +24,7 @@ except ImportError:
     import traci
 
 OUT = ROOT / "results" / "paperC"
-CSV = OUT / "eval_corridor.csv"
+CSV = OUT / os.environ.get("CORR_CSV", "eval_corridor.csv")
 H = 3600
 
 
