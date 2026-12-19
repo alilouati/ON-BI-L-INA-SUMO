@@ -79,6 +79,7 @@ def main():
     ap.add_argument("--procs", type=int, default=4); ap.add_argument("--seeds", type=int, default=30)
     ap.add_argument("--only", default=""); ap.add_argument("--scen", default="")
     ap.add_argument("--csv", default="")
+    ap.add_argument("--seed0", type=int, default=100)
     a = ap.parse_args()
     global CSV
     if a.csv: CSV = OUT / a.csv
@@ -89,7 +90,7 @@ def main():
             for r in csv.DictReader(f): done.add((r["controller"], r["scenario"], int(r["seed"])))
     ctrls = a.only.split(",") if a.only else CONTROLLERS
     scen = a.scen.split(",") if a.scen else list(all_scenarios())
-    jobs = [(c, s, 100 + k) for k in range(a.seeds) for s in scen for c in ctrls if (c, s, 100 + k) not in done]
+    jobs = [(c, s, a.seed0 + k) for k in range(a.seeds) for s in scen for c in ctrls if (c, s, a.seed0 + k) not in done]
     # long runs first for better load balance
     dur = {k: v.duration for k, v in all_scenarios().items()}
     jobs.sort(key=lambda j: (j[2], -dur[j[1]]))      # seed blocks first: every scenario gets seeds early

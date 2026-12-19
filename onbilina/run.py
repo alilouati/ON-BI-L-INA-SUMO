@@ -76,3 +76,14 @@ def run_long(ctrl, sc, seed, workdir="/tmp/onb"):
     m["blocks"] = env.block_metrics()
     if hasattr(ctrl, "summary"): m["online"] = ctrl.summary()
     return m
+
+
+def tuning_offpeak():
+    """Tuning stream, off-peak (never used for testing): 4 h at 450/380 veh/h."""
+    return LongScenario("L-offpeak", [_blk(4 * 3600, [450, 380, 450, 380], 0, tag="offpeak")])
+
+
+def tuning_fault1():
+    """Tuning stream (never used for testing): the right-lane detector of A4 fails after 1 h, 650 veh/h."""
+    return LongScenario("L-fault1", [_blk(3600, [650] * 4, 0, tag="ok"), _blk(3 * 3600, [650] * 4, 0, tag="fault")],
+                        failures=[(3600, 4 * 3600, "A4_in_0")])

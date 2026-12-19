@@ -90,9 +90,11 @@ class OnlineParams:
     gate_theta1: bool = False    # consult the network only when a queue >= theta1 (as in BI-L-INA)
     danger: bool = True          # danger signal (sustained throughput drop) re-opens exploration under congestion
     delta_d: float = 0.15        # danger threshold on the throughput drop
-    sensor_danger: bool = True   # damage signal: a lane detector silent for t_silent s while the junction serves traffic
+    sensor_danger: bool = True   # damage signal: all detectors of an approach silent for t_silent s while the junction serves traffic
     t_silent: float = 600.0
     w_thru_danger: float = 1.0   # under a damage signal the halting counts are unreliable: reward = throughput advantage
+    damage_ft: int = 2           # under a damage signal, receptor editing gives the first damage_ft clones fixed-time responses
+    h_low: float = 16.0          # calm gate: no generation or trials while the mean halting count is below h_low (0 = off)
     safe: bool = True            # generate and try clones only in light traffic (no queue >= theta1)
     theta_c: float = 0.3         # activation radius of online clones, as a fraction of theta2
     theta_c_danger: float = 0.8  # wider radius while a danger signal is on (inflammation widens recruitment)
@@ -172,7 +174,7 @@ class OnlineINA:
         self.def_S, self.def_C = 0.0, 0.0                 # decayed reward of the default response
         self.lock_uid, self.lock_left = -1, 0
         self.sslow, self.dcount, self.danger_on, self.halt_now = None, 0, False, 0.0
-        self.last_seen, self.damage, self.lanes = {}, False, None
+        self.last_seen, self.damage, self.lanes, self.damage_new = {}, False, None, False
         self.def_next_gen = 0
         self.cur, self.until, self.prev = None, -1, None   # prev = (slot or -1, uid, E_t, r_prev)
         self.log, self.events = [], []
@@ -327,6 +329,9 @@ class OnlineINA:
         made = []
         others = sorted({sp["f"] for sp in self.lib_specs if sp["f"] != par_spec["f"]})
         order = [others[j] for j in self.rng.permutation(len(others))]
+        if self.damage and p.damage_ft > 0 and "FT" in others:
+            # a silent detector starves its approach under actuated responses; fixed-time responses ignore detectors
+            order = ["FT"] * p.damage_ft + [f for f in order if f != "FT"]
         for c in range(p.n_c):
             if not self.free: break
             if c < p.n_edit:      # receptor editing: a response of another family (one per family), hypermutated
@@ -422,9 +427,19 @@ class OnlineINA:
             light = not (ts >= THETA1).any() or (p.danger and self.danger_on)
             if p.safe and not light:
                 on_trial = True                 # no generation under congestion
+            if self._calm():
+                on_trial = True                 # no generation when the traffic is already fluid
             if p.concurrent and (light or not p.safe):
                 on_trial = any(a.kind == "naive" and act[i] for i, a in enumerate(self.abs))
             if self.bn < 20: on_trial = True          # wait for the reward baseline
+            if self.damage_new and self.bn >= 20:
+                # damage: clear naive clones made before the damage and generate a new family at once
+                for a in [a for a in self.abs if a.kind == "naive"]:
+                    self._remove(self._idx(a.uid))
+                self.lock_left = 0
+                self._clone(QL, QD, -1); self.damage_new = False; self.unmatched = 0
+                d = self._dist(QL, QD); sim = self._sim(d); act = sim > 0
+                on_trial = True
             if not on_trial and self.unmatched >= p.k and self.epoch >= self.def_next_gen:
                 self._clone(QL, QD, -1 if p.parent == "default" else int(np.argmin(d))); self.unmatched = 0
                 d = self._dist(QL, QD); sim = self._sim(d); act = sim > 0
@@ -445,12 +460,17 @@ class OnlineINA:
         naive = [i for i, a in enumerate(self.abs) if a.kind == "naive" and act[i]]
         if p.safe and (ts >= THETA1).any() and not (p.danger and self.danger_on):
             naive = []                          # no trials under congestion
+        if self._calm():
+            naive = []                          # no trials when the traffic is already fluid
         if naive and self.rng.random() < p.eps_trial:
             i = min(naive, key=lambda i: self.abs[i].trials)
             self.lock_uid, self.lock_left = self.abs[i].uid, p.trial_window - 1
             return i
         A = np.where(act, self._concentration(sim), -np.inf)
         return int(np.argmax(A))
+
+    def _calm(self):
+        return self.p.h_low > 0 and self.hbar is not None and self.hbar < self.p.h_low and not self.damage
 
     def _watch_sensors(self, env):
         """Damage signal (danger theory): a lane detector that reports no vehicle for t_silent seconds while
@@ -467,7 +487,14 @@ class OnlineINA:
         if self.cur is None or env.t >= self.until:
             if self.p.sensor_danger and self.p.clonal:
                 busy = self.sbar is not None and self.sbar >= 10
-                self.damage = busy and any(env.t - t0 >= self.p.t_silent for t0 in self.last_seen.values())
+                was = self.damage
+                # damage = every detector of one approach silent (a single silent lane is still covered by its neighbour)
+                appr = {}
+                for ln, t0 in self.last_seen.items():
+                    appr.setdefault(ln.rsplit("_", 1)[0], []).append(env.t - t0 >= self.p.t_silent)
+                self.damage = busy and any(all(v) for v in appr.values())
+                if self.damage and not was and self.p.damage_ft > 0:
+                    self.damage_new = True
             self.t = env.t
             self.P = getattr(env, "period", self.P)
             E_now = float(traffic_status(env).sum()); self.halt_now = E_now
