@@ -10,7 +10,7 @@ REF = "BI-L-INA"
 
 
 def load():
-    fs = [OUT / f for f in ("eval.csv", "eval_online.csv", "eval_ablation.csv", "eval_drl.csv") if (OUT / f).exists()]
+    fs = [OUT / f for f in ("eval.csv", "eval_online.csv", "eval_ablation.csv", "eval_drl.csv", "eval_drl2.csv", "eval_drl3.csv", "eval_light.csv") if (OUT / f).exists()]
     d = pd.concat([pd.read_csv(f) for f in fs]).drop_duplicates(["controller", "scenario", "seed"], keep="last")
     return d
 
